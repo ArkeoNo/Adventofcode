@@ -1,53 +1,62 @@
-# Advent of Code 2024
+# Advent of Code 2026
 
-This project contains all my code for the 2024 Advent of Code challenges.
+Mes solutions en **C** pour le challenge quotidien [Advent of Code](https://adventofcode.com), édition 2026.
 
-README generated with ChatGPT, my code is not :)
+## Organisation du dépôt
 
-## Overview
+Chaque année a sa propre branche :
 
-Advent of Code is an annual event in December where participants solve daily programming puzzles. This repository contains my solutions for the 2024 edition.
+| Branche | Contenu |
+|---------|---------|
+| `main`  | Année en cours : **2026** (C) |
+| `2025`  | Participation 2025 (Python) |
 
-## Structure
+## Structure du projet
 
-Each day's solution is contained within its own directory, named `dayXX`, where `XX` is the day number (e.g., `day01` for December 1st).
+```
+.
+├── template/    modèle copié pour chaque nouveau jour
+├── newDay.sh    crée le dossier d'un nouveau jour à partir de template/
+├── day01/       solution du jour 1
+│   ├── main.c
+│   └── Makefile
+└── .gitignore
+```
 
-## Running the Code
+Chaque dossier `dayXX` est indépendant, avec toujours les mêmes noms de fichiers :
 
-To run the code for a specific day, navigate to the corresponding directory and follow the instructions in the `README.md` file within that directory.
+- `main.c` : la solution;
+- `Makefile` : compile et lance le programme ;
+- `input.txt` : mon input personnel (non versionné).
 
-## Progress
+## Utilisation
 
-- [X] Day 1
-- [X] Day 2
-- [X] Day 3
-- [X] Day 4
-- [ ] Day 5
-- [ ] Day 6
-- [ ] Day 7
-- [ ] Day 8
-- [ ] Day 9
-- [ ] Day 10
-- [ ] Day 11
-- [ ] Day 12
-- [ ] Day 13
-- [ ] Day 14
-- [ ] Day 15
-- [ ] Day 16
-- [ ] Day 17
-- [ ] Day 18
-- [ ] Day 19
-- [ ] Day 20
-- [ ] Day 21
-- [ ] Day 22
-- [ ] Day 23
-- [ ] Day 24
-- [ ] Day 25
+### Créer un nouveau jour
 
-## License
+```sh
+chmod +x newDay.sh    # une seule fois
+./newDay.sh 2         # crée day02/ à partir de template/
+```
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+### Lancer un jour
 
-## Acknowledgments
+```sh
+cd day01
+# placer l'input du jour dans input.txt
+make run
+```
 
-- [Advent of Code](https://adventofcode.com/) by Eric Wastl
+`make run` compile `main.c` puis exécute `./main input.txt`. Le chemin du fichier d'entrée est un **argument du programme**, on peut donc aussi tester un autre fichier (par exemple l'exemple de l'énoncé) :
+
+```sh
+./main exemple.txt
+```
+
+Sans passer par le Makefile :
+
+```sh
+gcc -O2 -Wall -o main main.c
+./main input.txt
+```
+
+Pour supprimer l'exécutable compilé : `make clean`.
