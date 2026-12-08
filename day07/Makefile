@@ -1,5 +1,5 @@
 run: main
-	./main input.txt
+	./main input2.txt
 
 main: main.c
 	gcc -O2 -Wall -o main main.c -lm

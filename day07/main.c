@@ -97,39 +97,55 @@ void pelle(void) {
     printf("SHOVEL en %lld,%lld (%d lieux calculés sur %d)\n", L[i].px, L[i].py, utiles, nl);
 }
 
-/* Partie 2 : chaque instruction est une équation linéaire (une en x, une en y) :
-     at       Z = (x, y)
-     from     Z - A = (dx, dy)
-     between  2Z - A - B = 0
-   On résout tout le système par élimination de Gauss-Jordan. Un lieu est
-   déterminé si sa ligne pivot ne contient plus aucune variable libre. */
-#define EPS 1e-9
-static double M[MAXL][MAXL + 2]; /* colonnes : lieux, puis second membre x, y */
+/* Partie 2 : chaque instruction devient une équation (lieux à gauche, nombres
+   à droite) :
+       at       Z          = (x, y)
+       from     Z - A      = (dx, dy)
+       between  2Z - A - B = (0, 0)
+   Les coefficients sont les mêmes pour x et y : une seule matrice, avec deux
+   colonnes de second membre (n pour x, n+1 pour y).
+   On résout par Gauss-Jordan ; un lieu est déterminé si sa ligne pivot ne
+   contient plus aucun lieu libre. */
+#define EPS 1e-9 /* seuil sous lequel un coefficient est considéré nul */
+static double M[MAXL][MAXL + 2];
 
 int resoudre(const char *nom, double *rx, double *ry) {
-    int n = nl, nr = nc;
+    int n = nl, nr = nc; /* n inconnues (lieux), nr équations (instructions) */
+
+    /* 1. Construction de la matrice ( += / -= : un lieu peut apparaître deux
+          fois, ex. « between A and A ») */
     for (int r = 0; r < nr; r++) {
         memset(M[r], 0, (n + 2) * sizeof(double));
         Contrainte *c = &C[r];
         M[r][c->z] += c->type == BETWEEN ? 2 : 1;
         if (c->type == FROM) M[r][c->a] -= 1;
         if (c->type == BETWEEN) { M[r][c->a] -= 1; M[r][c->b] -= 1; }
-        M[r][n] = c->x;
+        M[r][n] = c->x;     /* 0 pour un between */
         M[r][n + 1] = c->y;
     }
-    static int pivcol[MAXL]; /* pivcol[r] = colonne pivot de la ligne r */
-    static char estpivot[MAXL];
+
+    /* 2. Gauss-Jordan, colonne par colonne. Les lignes 0..rang-1 sont les
+          lignes pivots déjà trouvées. */
+    static int pivcol[MAXL];    /* pivcol[r] = lieu dont la ligne r est le pivot */
+    static char estpivot[MAXL]; /* estpivot[col] = ce lieu a une ligne pivot */
     memset(estpivot, 0, n);
     int rang = 0;
     for (int col = 0; col < n && rang < nr; col++) {
-        int best = rang; /* pivot partiel : plus grand coefficient */
+        /* pivot partiel : plus grand coefficient, pour limiter les arrondis */
+        int best = rang;
         for (int r = rang + 1; r < nr; r++)
             if (fabs(M[r][col]) > fabs(M[best][col])) best = r;
-        if (fabs(M[best][col]) < EPS) continue;
+        if (fabs(M[best][col]) < EPS) continue; /* pas de pivot : lieu libre */
+
+        /* on remonte la ligne pivot en position 'rang' */
         if (best != rang)
             for (int k = 0; k < n + 2; k++) { double t = M[best][k]; M[best][k] = M[rang][k]; M[rang][k] = t; }
+
+        /* pivot ramené à 1 */
         double p = M[rang][col];
         for (int k = col; k < n + 2; k++) M[rang][k] /= p;
+
+        /* on élimine ce lieu de toutes les autres lignes (dessus et dessous) */
         for (int r = 0; r < nr; r++) {
             if (r == rang || fabs(M[r][col]) < EPS) continue;
             double f = M[r][col];
@@ -139,23 +155,42 @@ int resoudre(const char *nom, double *rx, double *ry) {
         estpivot[col] = 1;
         rang++;
     }
-    /* lignes nulles restantes : second membre nul, sinon instructions contradictoires */
+
+    /* 3. Lignes restantes : « 0 = second membre ». Non nul = contradiction. */
     for (int r = rang; r < nr; r++)
         if (fabs(M[r][n]) > 1e-6 || fabs(M[r][n + 1]) > 1e-6)
             fprintf(stderr, "Instructions contradictoires !\n");
+
+    /* 4. Lecture : une ligne pivot sans lieu libre se lit « lieu = valeur » */
     int determines = 0, res = 0, cible = -1;
-    for (int i = 0; i < nl; i++)
+    for (int i = 0; i < nl; i++) {
         if (!strcmp(L[i].nom, nom)) cible = i;
+        L[i].etat = 0; /* réutilisé : 2 = déterminé en partie 2 */
+    }
     for (int r = 0; r < rang; r++) {
         int libre = 0;
         for (int k = 0; k < n && !libre; k++)
             if (!estpivot[k] && fabs(M[r][k]) > EPS) libre = 1;
         if (libre) continue;
         determines++;
+        L[pivcol[r]].etat = 2;
+        L[pivcol[r]].px = llround(M[r][n]);
+        L[pivcol[r]].py = llround(M[r][n + 1]);
         if (pivcol[r] == cible) { *rx = M[r][n]; *ry = M[r][n + 1]; res = 1; }
     }
     printf("(%d équations, %d lieux, rang %d, %d lieux déterminés)\n", nr, n, rang, determines);
     return res;
+}
+
+/* Tableau final : chaque lieu avec sa position (ou « ? » s'il est libre) */
+void tableau(void) {
+    printf("\n%-16s %12s %12s\n", "Lieu", "x", "y");
+    for (int i = 0; i < nl; i++) {
+        if (L[i].etat == 2)
+            printf("%-16s %12lld %12lld\n", L[i].nom, L[i].px, L[i].py);
+        else
+            printf("%-16s %12s %12s\n", L[i].nom, "?", "?");
+    }
 }
 
 int main(int argc, char *argv[]) {
@@ -185,5 +220,6 @@ int main(int argc, char *argv[]) {
         printf("  X en %lld,%lld\n", llround(x), llround(y));
     } else
         printf("  X n'est pas déterminé par les instructions\n");
+    //tableau();
     return 0;
 }
