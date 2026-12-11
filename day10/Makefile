@@ -1,0 +1,10 @@
+run: main
+	./main input.txt
+
+main: main.c
+	gcc -O2 -Wall -o main main.c
+
+clean:
+	rm -f main
+
+.PHONY: run clean
